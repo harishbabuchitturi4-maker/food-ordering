@@ -1,0 +1,247 @@
+/* ==========================================================================
+   SpiceCraft — Responsive Breakpoints (Mobile-First & Multi-Device)
+   ========================================================================== */
+
+/* Large Tablets & Small Laptops (<= 1120px) */
+@media (max-width: 1120px) {
+  .categories-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .food-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .features-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .stats-band {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .footer-grid {
+    grid-template-columns: 1.3fr 1fr 1fr;
+  }
+}
+
+/* Tablets & Portrait Devices (<= 920px) */
+@media (max-width: 920px) {
+  :root {
+    --header-height: 68px;
+  }
+
+  .nav-links {
+    display: none;
+  }
+
+  .mobile-menu-toggle {
+    display: inline-flex;
+  }
+
+  .hero {
+    padding-block: 36px 56px;
+  }
+
+  .hero-grid {
+    grid-template-columns: 1fr;
+    gap: 36px;
+  }
+
+  .hero-floating-top {
+    left: 12px;
+    top: 12px;
+  }
+
+  .hero-floating-bottom {
+    right: 12px;
+    bottom: 12px;
+  }
+
+  .offers-grid,
+  .reviews-grid,
+  .food-grid.cols-3 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .newsletter-box {
+    grid-template-columns: 1fr;
+    padding: 36px 28px;
+    gap: 24px;
+  }
+
+  .details-grid,
+  .cart-layout,
+  .checkout-layout,
+  .about-story-grid,
+  .contact-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .summary-card {
+    position: static;
+  }
+
+  .footer-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Mobile Devices (<= 640px) */
+@media (max-width: 640px) {
+  .container {
+    padding-inline: 16px;
+  }
+
+  .section {
+    padding-block: 52px;
+  }
+
+  .section-header {
+    flex-direction: column;
+    align-items: flex-start;
+    margin-bottom: 28px;
+  }
+
+  .section-header.centered {
+    align-items: center;
+  }
+
+  .promo-bar {
+    font-size: 0.78rem;
+    padding: 7px 12px;
+  }
+
+  .brand-tagline {
+    display: none;
+  }
+
+  .cart-btn-label {
+    display: none;
+  }
+
+  .cart-btn {
+    padding: 9px 12px;
+  }
+
+  .hero-stats {
+    gap: 20px;
+  }
+
+  .hero-floating-card {
+    padding: 9px 12px;
+  }
+
+  .floating-icon-box {
+    width: 34px;
+    height: 34px;
+  }
+
+  .categories-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+
+  .food-grid,
+  .food-grid.cols-3,
+  .offers-grid,
+  .features-grid,
+  .reviews-grid,
+  .stats-band,
+  .order-meta-grid,
+  .form-grid,
+  .footer-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .newsletter-box {
+    padding: 28px 20px;
+  }
+
+  .newsletter-form {
+    flex-direction: column;
+    border-radius: var(--radius-lg);
+    padding: 10px;
+  }
+
+  .newsletter-form input {
+    padding: 10px 12px;
+  }
+
+  .menu-toolbar {
+    padding: 16px;
+  }
+
+  .filter-select-group {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .diet-pills {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .diet-pill {
+    flex: 1;
+    justify-content: center;
+    padding: 7px 8px;
+    font-size: 0.8rem;
+  }
+
+  .sort-select {
+    width: 100%;
+  }
+
+  .cart-item-row {
+    grid-template-columns: 76px 1fr;
+    gap: 12px;
+  }
+
+  .cart-item-thumb {
+    width: 76px;
+    height: 70px;
+  }
+
+  .cart-item-controls {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 6px;
+  }
+
+  .details-specs {
+    grid-template-columns: 1fr;
+  }
+
+  .success-card {
+    padding: 24px 18px;
+  }
+
+  .back-to-top {
+    bottom: 16px;
+    left: 16px;
+    width: 40px;
+    height: 40px;
+  }
+
+  .toast-container {
+    bottom: 16px;
+    right: 16px;
+    left: 16px;
+    max-width: none;
+  }
+}
+
+/* Very Small Mobile Screens (<= 380px) */
+@media (max-width: 380px) {
+  .hero-cta-group .btn {
+    width: 100%;
+  }
+
+  .hero-floating-top {
+    display: none;
+  }
+}

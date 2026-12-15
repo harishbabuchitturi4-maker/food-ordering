@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="70%"><stop offset="0%" stop-color="#2e1824"/><stop offset="100%" stop-color="#140b10"/></radialGradient>
+    <linearGradient id="kokum" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fb7185"/><stop offset="55%" stop-color="#be123c"/><stop offset="100%" stop-color="#4c0519"/></linearGradient>
+    <filter id="shadow"><feDropShadow dx="0" dy="18" stdDeviation="16" flood-opacity="0.55"/></filter>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <ellipse cx="400" cy="500" rx="140" ry="26" fill="#000" opacity="0.45"/>
+  <path d="M295 165 L505 165 L475 485 Q400 502 325 485 Z" fill="rgba(255,255,255,0.18)" stroke="rgba(255,255,255,0.45)" stroke-width="5" filter="url(#shadow)"/>
+  <path d="M306 225 L494 225 L468 476 Q400 492 332 476 Z" fill="url(#kokum)"/>
+  <circle cx="355" cy="275" r="24" fill="#84cc16" stroke="#bef264" stroke-width="3"/>
+  <g fill="#22c55e">
+    <ellipse cx="425" cy="245" rx="20" ry="9" transform="rotate(-20 425 245)"/>
+    <ellipse cx="445" cy="255" rx="16" ry="7" transform="rotate(16 445 255)"/>
+  </g>
+  <g fill="rgba(255,255,255,0.45)">
+    <circle cx="380" cy="360" r="5"/><circle cx="420" cy="395" r="4"/><circle cx="360" cy="420" r="6"/><circle cx="435" cy="335" r="4"/>
+  </g>
+  <rect x="445" y="95" width="12" height="190" rx="6" fill="#fda4af" transform="rotate(14 445 95)"/>
+</svg>

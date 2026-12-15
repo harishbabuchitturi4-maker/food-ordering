@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="70%"><stop offset="0%" stop-color="#382c22"/><stop offset="100%" stop-color="#171310"/></radialGradient>
+    <radialGradient id="milk" cx="50%" cy="50%" r="55%"><stop offset="0%" stop-color="#fef9c3"/><stop offset="100%" stop-color="#fde047"/></radialGradient>
+    <radialGradient id="chenna" cx="40%" cy="40%" r="60%"><stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#fef3c7"/></radialGradient>
+    <filter id="shadow"><feDropShadow dx="0" dy="15" stdDeviation="15" flood-opacity="0.45"/></filter>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <circle cx="400" cy="305" r="205" fill="#d4af37" filter="url(#shadow)" stroke="#fef08a" stroke-width="5"/>
+  <circle cx="400" cy="305" r="182" fill="url(#milk)"/>
+  <ellipse cx="340" cy="285" rx="68" ry="52" fill="url(#chenna)" filter="url(#shadow)"/>
+  <ellipse cx="458" cy="330" rx="66" ry="50" fill="url(#chenna)" filter="url(#shadow)"/>
+  <g fill="#22c55e">
+    <ellipse cx="332" cy="280" rx="9" ry="4" transform="rotate(20 332 280)"/>
+    <ellipse cx="352" cy="292" rx="8" ry="4" transform="rotate(-15 352 292)"/>
+    <ellipse cx="452" cy="326" rx="9" ry="4" transform="rotate(12 452 326)"/>
+    <ellipse cx="472" cy="338" rx="8" ry="4" transform="rotate(-25 472 338)"/>
+  </g>
+  <g stroke="#ea580c" stroke-width="3" stroke-linecap="round">
+    <line x1="335" y1="268" x2="346" y2="274"/><line x1="455" y1="316" x2="466" y2="322"/><line x1="395" y1="230" x2="405" y2="236"/>
+  </g>
+</svg>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="70%"><stop offset="0%" stop-color="#30241e"/><stop offset="100%" stop-color="#14100e"/></radialGradient>
+    <linearGradient id="coffee" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#d6b384"/><stop offset="45%" stop-color="#78350f"/><stop offset="100%" stop-color="#291408"/></linearGradient>
+    <filter id="shadow"><feDropShadow dx="0" dy="18" stdDeviation="16" flood-opacity="0.55"/></filter>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <ellipse cx="400" cy="500" rx="140" ry="26" fill="#000" opacity="0.45"/>
+  <path d="M295 165 L505 165 L475 485 Q400 502 325 485 Z" fill="rgba(255,255,255,0.18)" stroke="rgba(255,255,255,0.45)" stroke-width="5" filter="url(#shadow)"/>
+  <path d="M306 225 L494 225 L468 476 Q400 492 332 476 Z" fill="url(#coffee)"/>
+  <g fill="rgba(255,255,255,0.35)" stroke="rgba(255,255,255,0.55)" stroke-width="2">
+    <rect x="335" y="235" width="46" height="46" rx="8" transform="rotate(-12 335 235)"/>
+    <rect x="405" y="242" width="48" height="48" rx="8" transform="rotate(14 405 242)"/>
+    <rect x="368" y="290" width="44" height="44" rx="8" transform="rotate(6 368 290)"/>
+  </g>
+  <path d="M312 225 Q400 265 488 225" fill="none" stroke="#fef3c7" stroke-width="10" opacity="0.7"/>
+  <rect x="445" y="95" width="12" height="190" rx="6" fill="#18181b" transform="rotate(14 445 95)"/>
+</svg>
