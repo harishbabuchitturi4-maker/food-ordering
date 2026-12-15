@@ -308,14 +308,37 @@ window.SpiceCraftApp = (function () {
     });
   }
 
+  const WEB3FORMS_ENDPOINT = 'https://api.web3forms.com/submit';
+  const WEB3FORMS_ACCESS_KEY = '1bfe6be3-2db5-40ef-9038-25ef4214356a';
+
+  /**
+   * Submits a payload object to the Web3Forms REST API.
+   */
+  async function submitToWeb3Forms(payload) {
+    const response = await fetch(WEB3FORMS_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify(Object.assign({ access_key: WEB3FORMS_ACCESS_KEY }, payload))
+    });
+    const result = await response.json();
+    if (!response.ok || !result.success) {
+      throw new Error(result.message || 'Unable to submit form right now.');
+    }
+    return result;
+  }
+
   // ==================== NEWSLETTER VALIDATION ====================
   function initNewsletterForm() {
     const form = document.getElementById('newsletter-form');
     if (!form) return;
     const input = document.getElementById('newsletter-email');
     const errorEl = document.getElementById('newsletter-error');
+    const submitBtn = document.getElementById('newsletter-submit-btn');
 
-    form.addEventListener('submit', function (e) {
+    form.addEventListener('submit', async function (e) {
       e.preventDefault();
       const email = String(input.value || '').trim();
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -332,9 +355,31 @@ window.SpiceCraftApp = (function () {
       }
 
       errorEl.textContent = '';
-      Store.saveNewsletterEmail(email);
-      input.value = '';
-      showToast('Subscribed! Welcome gift code SPICE20 unlocked.', 'success');
+      const originalText = submitBtn ? submitBtn.textContent : 'Subscribe';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Joining...';
+      }
+
+      try {
+        await submitToWeb3Forms({
+          subject: 'New SpiceCraft Newsletter Subscription',
+          from_name: 'SpiceCraft Newsletter',
+          email: email,
+          message: 'New newsletter subscriber: ' + email
+        });
+        Store.saveNewsletterEmail(email);
+        input.value = '';
+        showToast('Subscribed! Welcome gift code SPICE20 unlocked.', 'success');
+      } catch (err) {
+        errorEl.textContent = err.message || 'Subscription failed. Please try again.';
+        showToast('Could not subscribe right now. Please try again.', 'error');
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = originalText;
+        }
+      }
     });
   }
 
@@ -932,6 +977,7 @@ window.SpiceCraftApp = (function () {
     if (!form) return;
 
     const statusBanner = document.getElementById('contact-success-banner');
+    const submitBtn = document.getElementById('contact-submit-btn');
 
     function setFieldError(id, msg) {
       const input = document.getElementById(id);
@@ -940,13 +986,15 @@ window.SpiceCraftApp = (function () {
       if (err) err.textContent = msg || '';
     }
 
-    form.addEventListener('submit', function (e) {
+    form.addEventListener('submit', async function (e) {
       e.preventDefault();
       const name = document.getElementById('contact-name').value.trim();
       const email = document.getElementById('contact-email').value.trim();
       const phone = document.getElementById('contact-phone').value.trim();
       const subject = document.getElementById('contact-subject').value.trim();
       const message = document.getElementById('contact-message').value.trim();
+      const botcheckInput = form.querySelector('input[name="botcheck"]');
+      if (botcheckInput && botcheckInput.checked) return;
 
       let hasError = false;
       if (name.length < 2) {
@@ -989,11 +1037,36 @@ window.SpiceCraftApp = (function () {
         return;
       }
 
-      form.reset();
-      if (statusBanner) {
-        statusBanner.style.display = 'flex';
+      const originalMarkup = submitBtn ? submitBtn.innerHTML : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Sending...';
       }
-      showToast('Message sent! Our support team will reply within 24 hours.', 'success');
+
+      try {
+        await submitToWeb3Forms({
+          from_name: 'SpiceCraft Contact Form',
+          name: name,
+          email: email,
+          phone: phone || 'Not provided',
+          subject: '[SpiceCraft Contact] ' + subject,
+          message: message
+        });
+
+        form.reset();
+        if (statusBanner) {
+          statusBanner.style.display = 'flex';
+        }
+        showToast('Message sent! Our support team will reply within 24 hours.', 'success');
+      } catch (err) {
+        showToast(err.message || 'Failed to send message. Please try again.', 'error');
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = originalMarkup;
+          refreshIcons();
+        }
+      }
     });
   }
 
