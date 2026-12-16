@@ -17,6 +17,12 @@ const DELIVERY_FEE = 40;
 const FREE_DELIVERY_THRESHOLD = 499;
 const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const FALLBACK_GEMINI_MODEL = 'gemini-2.5-flash';
+const GEMINI_ENV_NAMES = [
+  'GEMINI_API_KEY',
+  'GOOGLE_GENERATIVE_AI_API_KEY',
+  'GOOGLE_GEMINI_API_KEY',
+  'GOOGLE_API_KEY'
+];
 
 const rateLimitStore = new Map();
 let cachedCatalog = null;
@@ -26,6 +32,20 @@ function cleanEnv(name, fallback) {
   if (typeof raw !== 'string') return fallback || '';
   const cleaned = raw.trim().replace(/^['"]|['"]$/g, '');
   return cleaned || fallback || '';
+}
+
+function getGeminiApiKey() {
+  for (let i = 0; i < GEMINI_ENV_NAMES.length; i++) {
+    const val = cleanEnv(GEMINI_ENV_NAMES[i], '');
+    if (val) return val;
+  }
+  return '';
+}
+
+function getPresentGeminiEnvNames() {
+  return GEMINI_ENV_NAMES.filter(function (name) {
+    return Boolean(cleanEnv(name, ''));
+  });
 }
 
 function resolveProjectFile(segments) {
@@ -496,7 +516,7 @@ async function requestGeminiModel(apiKey, model, systemInstruction, contents) {
 }
 
 async function callGemini(systemInstruction, history, message) {
-  const apiKey = cleanEnv('GEMINI_API_KEY', '');
+  const apiKey = getGeminiApiKey();
   const configuredModel = cleanEnv('GEMINI_MODEL', DEFAULT_GEMINI_MODEL);
   const contents = normalizeGeminiContents(history, message);
 
@@ -583,13 +603,15 @@ function handleHealthCheck(res) {
     catalogError = err && err.message ? err.message : 'Catalog load failed';
   }
 
-  const hasGeminiKey = Boolean(cleanEnv('GEMINI_API_KEY', ''));
+  const hasGeminiKey = Boolean(getGeminiApiKey());
   const hasOpenAIKey = Boolean(cleanEnv('OPENAI_API_KEY', ''));
 
   res.status(200).json({
     ok: (hasGeminiKey || hasOpenAIKey) && catalogLoaded,
     endpoint: '/api/ai-chat',
+    vercelEnv: process.env.VERCEL_ENV || 'local',
     hasGeminiKey: hasGeminiKey,
+    presentGeminiEnvNames: getPresentGeminiEnvNames(),
     hasOpenAIKey: hasOpenAIKey,
     model: cleanEnv('GEMINI_MODEL', DEFAULT_GEMINI_MODEL),
     catalogLoaded: catalogLoaded,
@@ -654,12 +676,13 @@ module.exports = async function handler(req, res) {
     return;
   }
 
-  const hasGemini = Boolean(cleanEnv('GEMINI_API_KEY', ''));
+  const hasGemini = Boolean(getGeminiApiKey());
   const hasOpenAI = Boolean(cleanEnv('OPENAI_API_KEY', ''));
   if (!hasGemini && !hasOpenAI) {
-    console.error('SpiceCraft AI misconfiguration: GEMINI_API_KEY and OPENAI_API_KEY are missing.');
+    const envName = process.env.VERCEL_ENV || 'local';
+    console.error('SpiceCraft AI misconfiguration: missing Gemini/OpenAI key in environment:', envName);
     res.status(503).json({
-      error: 'AI service is not configured yet. Add GEMINI_API_KEY to your Vercel Environment Variables and redeploy.'
+      error: 'AI service is not configured for "' + envName + '". In Vercel -> Settings -> Environment Variables, add GEMINI_API_KEY with Production & Preview checked, click Save, and trigger a fresh Redeploy.'
     });
     return;
   }
