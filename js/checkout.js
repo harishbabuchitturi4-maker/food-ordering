@@ -173,8 +173,11 @@
         return;
       }
 
+      const signedInUser = window.SpiceCraftAuth ? window.SpiceCraftAuth.getCurrentUser() : null;
+
       const orderData = {
         orderId: generateOrderId(),
+        uid: signedInUser ? signedInUser.uid : null,
         createdAt: new Date().toLocaleString('en-IN', {
           dateStyle: 'medium',
           timeStyle: 'short'
