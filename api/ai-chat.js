@@ -15,16 +15,38 @@ const MAX_MESSAGE_LENGTH = 600;
 const MAX_HISTORY_TURNS = 10;
 const DELIVERY_FEE = 40;
 const FREE_DELIVERY_THRESHOLD = 499;
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const FALLBACK_GEMINI_MODEL = 'gemini-2.5-flash';
 
 const rateLimitStore = new Map();
 let cachedCatalog = null;
+
+function cleanEnv(name, fallback) {
+  const raw = process.env[name];
+  if (typeof raw !== 'string') return fallback || '';
+  const cleaned = raw.trim().replace(/^['"]|['"]$/g, '');
+  return cleaned || fallback || '';
+}
+
+function resolveProjectFile(segments) {
+  const candidates = [
+    path.join.apply(path, [__dirname, '..'].concat(segments)),
+    path.join.apply(path, [process.cwd()].concat(segments))
+  ];
+  for (let i = 0; i < candidates.length; i++) {
+    if (fs.existsSync(candidates[i])) {
+      return candidates[i];
+    }
+  }
+  throw new Error('Required project file not found in serverless bundle: ' + segments.join('/'));
+}
 
 /**
  * Loads authoritative CATEGORIES, MENU_ITEMS, and COUPONS directly from js/data.js.
  */
 function getCatalog() {
   if (cachedCatalog) return cachedCatalog;
-  const dataPath = path.join(process.cwd(), 'js', 'data.js');
+  const dataPath = resolveProjectFile(['js', 'data.js']);
   const source = fs.readFileSync(dataPath, 'utf8');
   const sandbox = { window: {} };
   vm.runInNewContext(source, sandbox, { timeout: 1000 });
@@ -44,11 +66,10 @@ function getCatalog() {
  * Extracts Firebase Web API key from env or js/firebase-auth.js config for ID token lookup.
  */
 function getFirebaseApiKey() {
-  if (process.env.FIREBASE_WEB_API_KEY) {
-    return process.env.FIREBASE_WEB_API_KEY.trim();
-  }
+  const envKey = cleanEnv('FIREBASE_WEB_API_KEY', '');
+  if (envKey) return envKey;
   try {
-    const authPath = path.join(process.cwd(), 'js', 'firebase-auth.js');
+    const authPath = resolveProjectFile(['js', 'firebase-auth.js']);
     const authSource = fs.readFileSync(authPath, 'utf8');
     const match = authSource.match(/apiKey:\s*["']([^"']+)["']/);
     return match ? match[1] : null;
@@ -111,7 +132,6 @@ function checkRateLimit(ip) {
   recent.push(now);
   rateLimitStore.set(key, recent);
 
-  // Prevent unbounded memory growth across warm invocations
   if (rateLimitStore.size > 1000) {
     for (const [storedKey, timestamps] of rateLimitStore.entries()) {
       if (timestamps.every(function (ts) { return now - ts >= RATE_LIMIT_WINDOW_MS; })) {
@@ -363,22 +383,38 @@ function buildValidatedResponse(aiPayload, catalog) {
   };
 }
 
-async function callGemini(systemInstruction, history, message) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
+function parseJsonResponse(rawText) {
+  const cleaned = String(rawText || '')
+    .trim()
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  return JSON.parse(cleaned);
+}
 
-  const contents = [];
+function normalizeGeminiContents(history, message) {
+  const turns = [];
   history.forEach(function (turn) {
-    contents.push({
-      role: turn.role === 'model' ? 'model' : 'user',
-      parts: [{ text: turn.text }]
-    });
+    const role = turn.role === 'model' ? 'model' : 'user';
+    if (turns.length === 0 && role === 'model') return;
+    if (turns.length > 0 && turns[turns.length - 1].role === role) {
+      turns[turns.length - 1].parts[0].text += '\n' + turn.text;
+    } else {
+      turns.push({ role: role, parts: [{ text: turn.text }] });
+    }
   });
-  contents.push({
-    role: 'user',
-    parts: [{ text: message }]
-  });
+
+  if (turns.length > 0 && turns[turns.length - 1].role === 'user') {
+    turns[turns.length - 1].parts[0].text += '\n' + message;
+  } else {
+    turns.push({ role: 'user', parts: [{ text: message }] });
+  }
+  return turns;
+}
+
+async function requestGeminiModel(apiKey, model, systemInstruction, contents) {
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
 
   const responseSchema = {
     type: 'OBJECT',
@@ -426,10 +462,21 @@ async function callGemini(systemInstruction, history, message) {
     })
   });
 
-  const data = await resp.json();
+  const rawBody = await resp.text();
+  let data = null;
+  try {
+    data = rawBody ? JSON.parse(rawBody) : null;
+  } catch (parseErr) {
+    data = null;
+  }
+
   if (!resp.ok) {
-    const errMsg = data && data.error && data.error.message ? data.error.message : 'Gemini API request failed';
-    throw new Error(errMsg);
+    const errMsg = data && data.error && data.error.message
+      ? data.error.message
+      : ('Gemini API HTTP ' + resp.status);
+    const error = new Error(errMsg);
+    error.upstreamStatus = resp.status;
+    throw error;
   }
 
   const rawText =
@@ -445,13 +492,30 @@ async function callGemini(systemInstruction, history, message) {
     throw new Error('Empty response from Gemini API');
   }
 
-  return JSON.parse(rawText);
+  return parseJsonResponse(rawText);
+}
+
+async function callGemini(systemInstruction, history, message) {
+  const apiKey = cleanEnv('GEMINI_API_KEY', '');
+  const configuredModel = cleanEnv('GEMINI_MODEL', DEFAULT_GEMINI_MODEL);
+  const contents = normalizeGeminiContents(history, message);
+
+  try {
+    return await requestGeminiModel(apiKey, configuredModel, systemInstruction, contents);
+  } catch (err) {
+    const altModel = configuredModel === DEFAULT_GEMINI_MODEL ? FALLBACK_GEMINI_MODEL : DEFAULT_GEMINI_MODEL;
+    if (err && err.upstreamStatus === 404 && altModel !== configuredModel) {
+      console.warn('Gemini model "' + configuredModel + '" returned 404; retrying with "' + altModel + '".');
+      return await requestGeminiModel(apiKey, altModel, systemInstruction, contents);
+    }
+    throw err;
+  }
 }
 
 async function callOpenAI(systemInstruction, history, message) {
-  const apiKey = process.env.OPENAI_API_KEY;
-  const model = process.env.OPENAI_MODEL || 'gpt-4o-mini';
-  const baseUrl = (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
+  const apiKey = cleanEnv('OPENAI_API_KEY', '');
+  const model = cleanEnv('OPENAI_MODEL', 'gpt-4o-mini');
+  const baseUrl = cleanEnv('OPENAI_BASE_URL', 'https://api.openai.com/v1').replace(/\/$/, '');
 
   const messages = [
     {
@@ -484,10 +548,19 @@ async function callOpenAI(systemInstruction, history, message) {
     })
   });
 
-  const data = await resp.json();
+  const rawBody = await resp.text();
+  let data = null;
+  try {
+    data = rawBody ? JSON.parse(rawBody) : null;
+  } catch (parseErr) {
+    data = null;
+  }
+
   if (!resp.ok) {
-    const errMsg = data && data.error && data.error.message ? data.error.message : 'AI provider request failed';
-    throw new Error(errMsg);
+    const errMsg = data && data.error && data.error.message ? data.error.message : ('AI provider HTTP ' + resp.status);
+    const error = new Error(errMsg);
+    error.upstreamStatus = resp.status;
+    throw error;
   }
 
   const rawText = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
@@ -495,7 +568,35 @@ async function callOpenAI(systemInstruction, history, message) {
     throw new Error('Empty response from AI provider');
   }
 
-  return JSON.parse(rawText);
+  return parseJsonResponse(rawText);
+}
+
+function handleHealthCheck(res) {
+  let catalogLoaded = false;
+  let menuItemCount = 0;
+  let catalogError = null;
+  try {
+    const catalog = getCatalog();
+    catalogLoaded = true;
+    menuItemCount = catalog.MENU_ITEMS.length;
+  } catch (err) {
+    catalogError = err && err.message ? err.message : 'Catalog load failed';
+  }
+
+  const hasGeminiKey = Boolean(cleanEnv('GEMINI_API_KEY', ''));
+  const hasOpenAIKey = Boolean(cleanEnv('OPENAI_API_KEY', ''));
+
+  res.status(200).json({
+    ok: (hasGeminiKey || hasOpenAIKey) && catalogLoaded,
+    endpoint: '/api/ai-chat',
+    hasGeminiKey: hasGeminiKey,
+    hasOpenAIKey: hasOpenAIKey,
+    model: cleanEnv('GEMINI_MODEL', DEFAULT_GEMINI_MODEL),
+    catalogLoaded: catalogLoaded,
+    menuItemCount: menuItemCount,
+    catalogError: catalogError,
+    nodeVersion: process.version
+  });
 }
 
 module.exports = async function handler(req, res) {
@@ -506,8 +607,13 @@ module.exports = async function handler(req, res) {
     return;
   }
 
+  if (req.method === 'GET') {
+    handleHealthCheck(res);
+    return;
+  }
+
   if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST');
+    res.setHeader('Allow', 'GET, POST');
     res.status(405).json({ error: 'Method not allowed. Use POST.' });
     return;
   }
@@ -548,11 +654,12 @@ module.exports = async function handler(req, res) {
     return;
   }
 
-  const hasGemini = Boolean(process.env.GEMINI_API_KEY);
-  const hasOpenAI = Boolean(process.env.OPENAI_API_KEY);
+  const hasGemini = Boolean(cleanEnv('GEMINI_API_KEY', ''));
+  const hasOpenAI = Boolean(cleanEnv('OPENAI_API_KEY', ''));
   if (!hasGemini && !hasOpenAI) {
+    console.error('SpiceCraft AI misconfiguration: GEMINI_API_KEY and OPENAI_API_KEY are missing.');
     res.status(503).json({
-      error: 'AI service is not configured yet. Add GEMINI_API_KEY (or OPENAI_API_KEY) to your Vercel Environment Variables.'
+      error: 'AI service is not configured yet. Add GEMINI_API_KEY to your Vercel Environment Variables and redeploy.'
     });
     return;
   }
@@ -576,7 +683,8 @@ module.exports = async function handler(req, res) {
     const verifiedOrder = sanitizeVerifiedOrder(body.lastOrder, verifiedUser, catalog);
     const systemInstruction = buildSystemInstruction(catalog, cartSummary, verifiedUser, verifiedOrder);
 
-    const useOpenAI = (process.env.AI_PROVIDER === 'openai' && hasOpenAI) || (!hasGemini && hasOpenAI);
+    const provider = cleanEnv('AI_PROVIDER', '').toLowerCase();
+    const useOpenAI = (provider === 'openai' && hasOpenAI) || (!hasGemini && hasOpenAI);
     const aiPayload = useOpenAI
       ? await callOpenAI(systemInstruction, history, message)
       : await callGemini(systemInstruction, history, message);
@@ -589,9 +697,28 @@ module.exports = async function handler(req, res) {
       cartSummary: cartSummary
     });
   } catch (err) {
-    console.error('SpiceCraft AI error:', err);
+    const status = err && err.upstreamStatus;
+    const safeMsg = err && err.message ? String(err.message) : 'Unknown backend error';
+    console.error('SpiceCraft AI error:', {
+      upstreamStatus: status || null,
+      message: safeMsg
+    });
+
+    if (status === 400 || status === 401 || status === 403) {
+      res.status(502).json({
+        error: 'Gemini API rejected the request (' + status + '): check that GEMINI_API_KEY is valid and enabled for the Generative Language API.'
+      });
+      return;
+    }
+    if (status === 429) {
+      res.status(429).json({
+        error: 'AI quota limit reached on Gemini API. Please wait a moment and try again.'
+      });
+      return;
+    }
+
     res.status(502).json({
-      error: 'Unable to reach the AI assistant right now. Please try again in a moment.'
+      error: 'AI backend error: ' + safeMsg
     });
   }
 };

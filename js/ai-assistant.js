@@ -460,9 +460,14 @@ window.SpiceCraftAI = (function () {
 
       if (!resp.ok) {
         if (resp.status === 404) {
-          throw new Error('The AI backend (/api/ai-chat) requires running with `vercel dev` or deploying to Vercel with GEMINI_API_KEY configured.');
+          const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+          throw new Error(
+            isLocal
+              ? 'The AI backend (/api/ai-chat) requires running with `vercel dev` or the local SpiceCraft dev server.'
+              : 'The AI backend (/api/ai-chat) returned 404. Ensure api/ai-chat.js and vercel.json are pushed to GitHub and redeployed on Vercel.'
+          );
         }
-        throw new Error((data && data.error) || 'Failed to get AI response.');
+        throw new Error((data && data.error) || ('AI request failed (HTTP ' + resp.status + ').'));
       }
 
       messages.push({
