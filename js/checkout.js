@@ -74,7 +74,47 @@
     const form = document.getElementById('checkout-form');
     if (!form) return;
 
-    form.addEventListener('submit', function (e) {
+    function syncCheckoutAuthBanner(user) {
+      let banner = document.getElementById('checkout-auth-banner');
+      if (!banner) {
+        banner = document.createElement('div');
+        banner.id = 'checkout-auth-banner';
+        banner.className = 'checkout-auth-banner';
+        const heading = form.querySelector('h2');
+        if (heading && heading.nextSibling) {
+          form.insertBefore(banner, heading.nextSibling);
+        } else {
+          form.prepend(banner);
+        }
+      }
+
+      if (user) {
+        const displayName = user.displayName || (user.email ? user.email.split('@')[0] : 'Customer');
+        banner.innerHTML =
+          '<span>Signed in as <strong>' + App.escapeHTML(displayName) + '</strong> (' + App.escapeHTML(user.email || '') + ')</span>' +
+          '<button type="button" class="auth-text-link" data-open-auth>Account</button>';
+
+        const nameInput = document.getElementById('checkout-name');
+        const emailInput = document.getElementById('checkout-email');
+        if (nameInput && !nameInput.value.trim() && user.displayName) {
+          nameInput.value = user.displayName;
+        }
+        if (emailInput && !emailInput.value.trim() && user.email) {
+          emailInput.value = user.email;
+        }
+      } else {
+        banner.innerHTML =
+          '<span>Have a SpiceCraft account? Sign in to prefill your details.</span>' +
+          '<a href="login.html?redirect=checkout.html" class="btn btn-outline btn-sm">Sign In</a>';
+      }
+    }
+
+    syncCheckoutAuthBanner(window.SpiceCraftAuth ? window.SpiceCraftAuth.getCurrentUser() : null);
+    document.addEventListener('spicecraft:authChanged', function (e) {
+      syncCheckoutAuthBanner(e.detail || null);
+    });
+
+    form.addEventListener('submit', async function (e) {
       e.preventDefault();
 
       const fullName = document.getElementById('checkout-name').value.trim();
@@ -155,6 +195,17 @@
         deliveryFee: totals.deliveryFee,
         finalTotal: totals.finalTotal
       };
+
+      if (window.SpiceCraftActivity) {
+        await Promise.race([
+          window.SpiceCraftActivity.log('order_placed', 'Placed order ' + orderData.orderId, {
+            orderId: orderData.orderId,
+            items: orderData.items.length,
+            total: '₹' + orderData.finalTotal
+          }),
+          new Promise(function (resolve) { setTimeout(resolve, 1000); })
+        ]);
+      }
 
       Store.saveLastOrder(orderData);
       Store.clearCart();

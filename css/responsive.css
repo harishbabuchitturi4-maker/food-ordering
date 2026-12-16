@@ -74,7 +74,8 @@
   .cart-layout,
   .checkout-layout,
   .about-story-grid,
-  .contact-grid {
+  .contact-grid,
+  .auth-page-grid {
     grid-template-columns: 1fr;
     gap: 28px;
   }
@@ -123,6 +124,20 @@
 
   .cart-btn {
     padding: 9px 12px;
+  }
+
+  .auth-nav-label {
+    display: none;
+  }
+
+  .auth-nav-btn {
+    padding: 0;
+    width: 42px;
+    justify-content: center;
+  }
+
+  .auth-nav-btn.signed-in {
+    padding-left: 0;
   }
 
   .hero-stats {
