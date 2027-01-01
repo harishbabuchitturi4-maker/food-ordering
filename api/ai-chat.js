@@ -30,13 +30,17 @@ let cachedCatalog = null;
 function cleanEnv(name, fallback) {
   const raw = process.env[name];
   if (typeof raw !== 'string') return fallback || '';
-  const cleaned = raw.trim().replace(/^['"]|['"]$/g, '');
+  let cleaned = raw.trim().replace(/^['"]|['"]$/g, '').trim();
+  const prefix = name + '=';
+  if (cleaned.startsWith(prefix)) {
+    cleaned = cleaned.slice(prefix.length).trim().replace(/^['"]|['"]$/g, '').trim();
+  }
   return cleaned || fallback || '';
 }
 
 function getGeminiApiKey() {
   for (let i = 0; i < GEMINI_ENV_NAMES.length; i++) {
-    const val = cleanEnv(GEMINI_ENV_NAMES[i], '');
+    const val = cleanEnv(GEMINI_ENV_NAMES[i], '').replace(/^Bearer\s+/i, '').trim();
     if (val) return val;
   }
   return '';
@@ -524,8 +528,12 @@ async function callGemini(systemInstruction, history, message) {
     return await requestGeminiModel(apiKey, configuredModel, systemInstruction, contents);
   } catch (err) {
     const altModel = configuredModel === DEFAULT_GEMINI_MODEL ? FALLBACK_GEMINI_MODEL : DEFAULT_GEMINI_MODEL;
-    if (err && err.upstreamStatus === 404 && altModel !== configuredModel) {
-      console.warn('Gemini model "' + configuredModel + '" returned 404; retrying with "' + altModel + '".');
+    const isModelError = err && (
+      err.upstreamStatus === 404 ||
+      (err.upstreamStatus === 400 && /model/i.test(String(err.message || '')))
+    );
+    if (isModelError && altModel !== configuredModel) {
+      console.warn('Gemini model "' + configuredModel + '" failed (' + err.upstreamStatus + '); retrying with "' + altModel + '".');
       return await requestGeminiModel(apiKey, altModel, systemInstruction, contents);
     }
     throw err;
@@ -722,14 +730,16 @@ module.exports = async function handler(req, res) {
   } catch (err) {
     const status = err && err.upstreamStatus;
     const safeMsg = err && err.message ? String(err.message) : 'Unknown backend error';
+    const redactedMsg = safeMsg.replace(/(?:AQ|AIza)[A-Za-z0-9._-]+/g, '[REDACTED_KEY]');
     console.error('SpiceCraft AI error:', {
       upstreamStatus: status || null,
-      message: safeMsg
+      message: redactedMsg
     });
 
     if (status === 400 || status === 401 || status === 403) {
       res.status(502).json({
-        error: 'Gemini API rejected the request (' + status + '): check that GEMINI_API_KEY is valid and enabled for the Generative Language API.'
+        error: 'Gemini API rejected the request (' + status + '): ' + redactedMsg +
+          ' — Verify GEMINI_API_KEY in Vercel -> Settings -> Environment Variables and redeploy.'
       });
       return;
     }
@@ -741,7 +751,7 @@ module.exports = async function handler(req, res) {
     }
 
     res.status(502).json({
-      error: 'AI backend error: ' + safeMsg
+      error: 'AI backend error: ' + redactedMsg
     });
   }
 };
